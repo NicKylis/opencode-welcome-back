@@ -7,6 +7,16 @@ Two-branch model. `main` is what people install; `dev` is where work happens.
 | `main` | yes | Released, installable state. Only reachable through a promotion PR or a security fix. |
 | `dev` | no | Integration branch. Every normal change lands here first. |
 
+## Open an issue first
+
+Normal work starts with an issue, so the reason for the change is on record and the pull request can close it.
+
+1. Search existing issues; if none matches, open one that states the symptom (or the goal), how to reproduce it, and what you expect instead.
+2. Branch from `dev` as above.
+3. In the pull request body, reference the issue with `Fixes #123` (closes it on merge) or `Refs #123` (does not close). The pull request template has a line for it.
+
+Security problems are the exception: never open a public issue; use GitHub Security Advisories as described below.
+
 ## Fork and branch from `dev`
 
 1. Fork the repository.
@@ -110,6 +120,7 @@ chore: bump @opencode/plugin to 2.5.1
 
 ## Pull request checklist
 
+- [ ] Pull request body references the issue (`Fixes #N`)
 - [ ] Branched from `dev` (or `main` for a security fix)
 - [ ] `bun run check` passes locally
 - [ ] Tests cover the new behaviour and the edge case that motivated it
