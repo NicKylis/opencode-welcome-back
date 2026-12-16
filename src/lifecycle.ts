@@ -3,6 +3,7 @@ import { createHistoryReader, type RawMessage, type RawSession } from "./history
 import { summarize } from "./analysis/summarize.js";
 import { formatReport } from "./report/format.js";
 import { reportFingerprint, shouldShowReport } from "./report/deduplicate.js";
+import { REPORT_SOURCE } from "./report/marker.js";
 import type { ReportData } from "./history/types.js";
 import { createReportState, projectKey, type JsonStore } from "./state/report-state.js";
 
@@ -49,13 +50,20 @@ export type SessionSource = {
   get?: (sessionID: string) => Promise<RawSession>;
 };
 
+export type ShowInput = {
+  sessionID: string;
+  text: string;
+  description?: string;
+  metadata?: Record<string, string>;
+};
+
 export type WelcomeBackContext = {
   directory: string;
   projectID?: string;
   options?: unknown;
   storage: JsonStore;
   sessions: SessionSource;
-  show: (sessionID: string, text: string, description?: string) => Promise<void>;
+  show: (input: ShowInput) => Promise<void>;
   now?: () => number;
   log?: (message: string) => void;
   onError?: (error: unknown) => void;
@@ -135,7 +143,12 @@ export function createWelcomeBack(ctx: WelcomeBackContext): WelcomeBack {
       maxTodos: config.maxTodos,
       now,
     });
-    await ctx.show(sessionID, text, "Welcome back");
+    await ctx.show({
+      sessionID,
+      text,
+      description: "Welcome back",
+      metadata: { source: REPORT_SOURCE },
+    });
     await state.markShown(sessionID, {
       at: now,
       fingerprint,
@@ -171,7 +184,10 @@ export function createWelcomeBack(ctx: WelcomeBackContext): WelcomeBack {
       }
 
       const data = await buildSafely(sessionID);
-      await present(sessionID, data, { force: false, ...(detailed === undefined ? {} : { detailed }) });
+      await present(sessionID, data, {
+        force: false,
+        ...(detailed === undefined ? {} : { detailed }),
+      });
       await state.setLastActivity({ at: now, sessionID });
     } catch (error) {
       ctx.onError?.(error);
@@ -205,7 +221,10 @@ export function createWelcomeBack(ctx: WelcomeBackContext): WelcomeBack {
 
     showManualReport: async ({ sessionID, detailed }) => {
       const data = await buildSafely(sessionID);
-      await present(sessionID, data, { force: true, ...(detailed === undefined ? {} : { detailed }) });
+      await present(sessionID, data, {
+        force: true,
+        ...(detailed === undefined ? {} : { detailed }),
+      });
     },
   };
 }

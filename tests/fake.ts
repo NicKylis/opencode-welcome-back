@@ -9,7 +9,12 @@ export type FakeSession = {
 export type FakeHarness = {
   welcomeBack: WelcomeBack;
   ctx: WelcomeBackContext;
-  shown: Array<{ sessionID: string; text: string; description?: string }>;
+  shown: Array<{
+    sessionID: string;
+    text: string;
+    description?: string;
+    metadata?: Record<string, string>;
+  }>;
   clock: { now: number };
   advance: (ms: number) => void;
   seed: (sessions: FakeSession[]) => void;
@@ -92,8 +97,13 @@ export function createHarness(options: {
       messages: async (sessionID) => sessions.get(sessionID)?.messages ?? [],
       get: async (sessionID) => sessions.get(sessionID)?.meta ?? { id: sessionID },
     },
-    show: async (sessionID, text, description) => {
-      shown.push(description === undefined ? { sessionID, text } : { sessionID, text, description });
+    show: async ({ sessionID, text, description, metadata }) => {
+      shown.push({
+        sessionID,
+        text,
+        ...(description === undefined ? {} : { description }),
+        ...(metadata === undefined ? {} : { metadata }),
+      });
     },
     now: () => clock.now,
   };
