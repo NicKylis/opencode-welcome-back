@@ -1,19 +1,24 @@
 import type { NormalizedMessage, NormalizedSession } from "./types.js";
 
-export function hasMeaningfulUserActivity(session: NormalizedSession): boolean {
-  return session.messages.some(
-    (message) =>
-      message.role === "user" && !message.synthetic && message.text.trim().length > 0,
+const PLUGIN_INVOCATION = /^\/welcome-back(?:\s+(?:detailed|--detailed|-d))?\s*$/i;
+
+function isUserRequest(message: NormalizedMessage): boolean {
+  return (
+    message.role === "user" &&
+    !message.synthetic &&
+    message.text.trim().length > 0 &&
+    !PLUGIN_INVOCATION.test(message.text.trim())
   );
+}
+
+export function hasMeaningfulUserActivity(session: NormalizedSession): boolean {
+  return session.messages.some(isUserRequest);
 }
 
 export function lastUserMessage(session: NormalizedSession): NormalizedMessage | undefined {
   for (let index = session.messages.length - 1; index >= 0; index -= 1) {
     const message = session.messages[index];
-    if (!message) continue;
-    if (message.role === "user" && !message.synthetic && message.text.trim().length > 0) {
-      return message;
-    }
+    if (message && isUserRequest(message)) return message;
   }
   return undefined;
 }
