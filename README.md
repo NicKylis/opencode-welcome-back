@@ -81,6 +81,12 @@ session ID, its scope, and the evidence behind each TODO:
 /welcome-back --detailed
 ```
 
+Both paths put the report in a dialog. The TUI side ships with the plugin (`./tui`
+entrypoint), listens for the queued report, and shows the full text; no model turn runs.
+A TUI that was already attached to the background service before the plugin's `./tui`
+entrypoint existed keeps the old plugin record until that service restarts
+(`opencode service restart`).
+
 ## Configuration
 
 Options are read from the plugin entry in `opencode.jsonc`, optionally nested under
@@ -168,6 +174,7 @@ Layout:
 ```
 src/
   index.ts                 plugin entry: hooks, command, event stream
+  tui.ts                   TUI entry: shows a queued report in a dialog
   config.ts                option parsing, defaults, clamping
   lifecycle.ts             return detection, orchestration, dedupe
   history/
@@ -182,6 +189,8 @@ src/
     redact.ts              redaction and truncation
   report/
     format.ts              markdown rendering
+    plain.ts               markdown to plain text for the dialog
+    marker.ts              identifies report notices by metadata
     deduplicate.ts         report fingerprinting
   state/
     report-state.ts        storage-backed activity and shown state

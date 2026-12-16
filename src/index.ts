@@ -40,11 +40,12 @@ export default Plugin.define({
           return coerceSession(session) ?? { id: sessionID };
         },
       },
-      show: async (sessionID, text, description) => {
+      show: async ({ sessionID, text, description, metadata }) => {
         await ctx.session.synthetic({
           sessionID,
           text,
           ...(description ? { description } : {}),
+          ...(metadata ? { metadata } : {}),
           delivery: "queue",
           resume: false,
         });
