@@ -164,7 +164,7 @@ clamped rather than rejected, so a typo never disables the plugin silently.
 ```bash
 bun install
 bun run typecheck   # tsc --noEmit
-bun test            # 52 tests across 5 files
+bun test            # 61 tests across 6 files
 bun run build       # tsc -p tsconfig.build.json → dist/
 bun run check       # all three
 ```

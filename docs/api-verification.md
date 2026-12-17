@@ -1,7 +1,7 @@
 # API verification
 
 The plugin targets the **OpenCode V2 plugin API** (`@opencode/plugin` 2.5.1), verified
-against the host installed on this machine (`opencode v2.5.0`).
+against the host installed on the development machine (`opencode v2.5.0`).
 
 ## Why V2 and not V1
 
