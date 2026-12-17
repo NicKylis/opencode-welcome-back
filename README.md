@@ -1,5 +1,10 @@
 # opencode-welcome-back
 
+[![ci](https://github.com/NicKylis/opencode-welcome-back/actions/workflows/ci.yml/badge.svg)](https://github.com/NicKylis/opencode-welcome-back/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/github/license/NicKylis/opencode-welcome-back.svg)](LICENSE)
+[![latest release](https://img.shields.io/github/v/release/NicKylis/opencode-welcome-back?display_name=tag)](https://github.com/NicKylis/opencode-welcome-back/releases/latest)
+[![last commit](https://img.shields.io/github/last-commit/NicKylis/opencode-welcome-back/dev)](https://github.com/NicKylis/opencode-welcome-back/commits/dev)
+
 An OpenCode plugin that tells you where you left off after a break.
 
 When you come back to a project after a long gap, the plugin reads your most recent
