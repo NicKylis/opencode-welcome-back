@@ -98,6 +98,32 @@ describe("session selection", () => {
     expect(result.session?.id).toBe("a");
   });
 
+  test("ignores sessions whose only input is the welcome-back command", () => {
+    const sessions = [
+      normalized("command-session", 100 * HOUR, [
+        { role: "user", text: "/welcome-back", at: 100 * HOUR },
+      ]),
+      normalized("real", 90 * HOUR, [{ role: "user", text: "Fix the build", at: 90 * HOUR }]),
+    ];
+
+    expect(hasMeaningfulUserActivity(sessions[0]!)).toBe(false);
+    const result = selectPriorSession(sessions, {
+      projectScoped: false,
+      sessionsToInspect: 3,
+    });
+    expect(result.session?.id).toBe("real");
+  });
+
+  test("keeps real work and reports it as the last request when a command follows", () => {
+    const session = normalized("mixed", 100 * HOUR, [
+      { role: "user", text: "Fix the build", at: 90 * HOUR },
+      { role: "user", text: "/welcome-back detailed", at: 100 * HOUR },
+    ]);
+
+    expect(hasMeaningfulUserActivity(session)).toBe(true);
+    expect(lastUserMessage(session)?.text).toBe("Fix the build");
+  });
+
   test("respects the sessionsToInspect window", () => {
     const sessions = [
       normalized("newest", 100 * HOUR, [{ role: "user", text: "Newest", at: 100 * HOUR }]),
@@ -148,6 +174,32 @@ describe("history reader", () => {
 
     expect(result.session?.id).toBe("latest-meaningful");
     expect(result.session?.messages).toHaveLength(2);
+  });
+
+  test("skips a newest session that only invoked the welcome-back command", async () => {
+    const commandSession = makeSession("command-session", 110 * HOUR, [
+      userMessage("u0", 110 * HOUR, "/welcome-back"),
+    ]);
+    const reader = createHistoryReader(
+      {
+        listSessions: async () => ({
+          data: [commandSession.meta, ...sessions.map((s) => s.meta)],
+        }),
+        readMessages: async (id) =>
+          [commandSession, ...sessions].find((s) => s.meta.id === id)?.messages ?? [],
+      },
+      { directory: "/work/app", projectID: "proj_1" },
+    );
+
+    const result = await reader.findPriorSession({
+      currentSessionID: "current",
+      projectScoped: true,
+      projectID: "proj_1",
+      directory: "/work/app",
+      sessionsToInspect: 3,
+    });
+
+    expect(result.session?.id).toBe("latest-meaningful");
   });
 
   test("preserves multiple projects apart", async () => {

@@ -28,11 +28,15 @@ API used here was read from the installed V2 type declarations rather than assum
 
 ## Notable findings
 
-**Displaying text without running the model.** `session.synthetic` appends a synthetic
-message to the session. It is not a user prompt and does not start a model turn, which is
-what makes a passive report possible. Reported messages are recognised by
-`type: "synthetic"` and are never treated as user activity, so the plugin cannot feed its
-own output back into the next report.
+**Displaying text without running the model.** `session.synthetic` enqueues a synthetic
+message for the session. It is not a user prompt, and with `resume: false` it does not
+start a model turn, which is what makes a passive report possible. Both automatic and
+manual reports use `resume: false`. The TUI never renders a synthetic message's `text` — it
+renders `description` only — so the body is displayed by the plugin's `./tui` entrypoint,
+which listens for `session.inbox.enqueued` and opens a dialog with the report. Reported
+messages are recognised by `type: "synthetic"` plus `metadata.source === "welcome-back"`
+and are never treated as user activity, so the plugin cannot feed its own output back into
+the next report.
 
 **Trigger point.** V2 sessions are created implicitly when the user types, so
 `session.created` alone is not a reliable "user is back" signal. The plugin hooks

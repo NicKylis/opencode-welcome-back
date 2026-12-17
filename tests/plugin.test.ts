@@ -109,6 +109,21 @@ describe("welcome-back lifecycle", () => {
     expect(harness.shown[1]?.text).toContain("**Previous session:**");
   });
 
+  test("every report carries the welcome-back display marker", async () => {
+    const harness = createHarness({ now: NOW, sessions: [priorWork()] });
+    await harness.welcomeBack.showManualReport({ sessionID: "ses_new" });
+
+    harness.seedActivity(NOW - 10 * HOUR, "ses_prev");
+    harness.advance(10 * HOUR);
+    await harness.welcomeBack.handleSessionStart({ sessionID: "ses_auto" });
+
+    expect(harness.shown).toHaveLength(2);
+    for (const item of harness.shown) {
+      expect(item.metadata).toEqual({ source: "welcome-back" });
+      expect(item.text.startsWith(">")).toBe(false);
+    }
+  });
+
   test("child sessions never trigger a report", async () => {
     const harness = createHarness({ now: NOW, sessions: [priorWork()] });
     harness.seedActivity(NOW - 10 * HOUR, "ses_prev");
