@@ -1,6 +1,6 @@
 {
   "name": "opencode-welcome-back",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "OpenCode plugin that summarizes where you left off after an inactivity gap.",
   "type": "module",
   "license": "MIT",
