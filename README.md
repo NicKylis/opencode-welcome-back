@@ -1,15 +1,59 @@
 # opencode-welcome-back
 
-An OpenCode plugin that tells you where you left off after a break.
+[![ci](https://github.com/NicKylis/opencode-welcome-back/actions/workflows/ci.yml/badge.svg)](https://github.com/NicKylis/opencode-welcome-back/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/github/license/NicKylis/opencode-welcome-back.svg)](LICENSE)
+[![latest release](https://img.shields.io/github/v/release/NicKylis/opencode-welcome-back?display_name=tag)](https://github.com/NicKylis/opencode-welcome-back/releases/latest)
+[![last commit](https://img.shields.io/github/last-commit/NicKylis/opencode-welcome-back/dev)](https://github.com/NicKylis/opencode-welcome-back/commits/dev)
+![OpenCode](https://img.shields.io/badge/opencode-%E2%89%A52.5-1f6feb)
+![Bun](https://img.shields.io/badge/bun-%E2%89%A51.4-black)
+![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
-When you come back to a project after a long gap, the plugin reads your most recent
-session for that project and shows a short report: what you last asked for, how the last
-turn ended, which TODOs are still open, and a suggested next step.
+> An OpenCode plugin that tells you where you left off after a break.
+
+When you return to a project after a long gap, the plugin reads your most recent session
+for that project and shows a short report: what you last asked for, how the last turn
+ended, which TODOs are still open, and a suggested next step.
 
 Nothing is executed. Nothing is written to your project. All analysis happens locally
 from session history that OpenCode already stores.
 
-## What it shows
+## Contents
+
+- [Features](#features)
+- [Example report](#example-report)
+- [Requirements](#requirements)
+- [Installation](#installation)
+  - [From a local directory](#from-a-local-directory)
+  - [From a package name](#from-a-package-name)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [How it works](#how-it-works)
+- [Privacy](#privacy)
+- [Limitations](#limitations)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
+
+## Features
+
+- **Return detection** — one report when you send the first prompt after a configurable
+  idle gap (8 hours by default), at most once per return event.
+- **Session summary** — the last request, the last known status, pending TODOs, and a
+  suggested next step.
+- **Labelled TODOs** — explicit items are separated from inferred ones, so candidates are
+  never presented as commitments.
+- **Manual command** — `/welcome-back` on demand; `--detailed` adds the prior session ID,
+  its scope, and the evidence behind each TODO.
+- **Native dialog** — the report opens in a TUI dialog; no model turn runs.
+- **Project scoped** — only sessions from the current project are considered by default.
+- **Local only** — no network requests, no telemetry, no external model calls; report text
+  is redacted and truncated before display.
+- **Defensive** — unreadable history produces a clear message instead of an invented
+  report.
+
+## Example report
 
 ```
 **Welcome back**
@@ -34,15 +78,24 @@ Every TODO carries a label:
 If history cannot be read, the report says so. It never invents a session, a request, or
 a TODO.
 
-## Install
+## Requirements
 
-Requires OpenCode 2.5 or newer (the V2 plugin API) and Bun 1.4+.
+- **OpenCode 2.5 or newer** — the plugin targets the V2 plugin API
+  (`@opencode/plugin` 2.x).
+- **Bun 1.4 or newer** — for installing dependencies and building the package.
+
+## Installation
+
+The package is not published to npm yet. Use a local directory, or link it with
+`bun link`.
 
 ### From a local directory
 
-Build the package, then point OpenCode at the directory:
+Clone and build the package, then point OpenCode at the directory:
 
 ```bash
+git clone https://github.com/NicKylis/opencode-welcome-back.git
+cd opencode-welcome-back
 bun install
 bun run build
 ```
@@ -61,7 +114,15 @@ The configured path must be a directory containing `index.ts` or a built package
 
 ### From a package name
 
-Publish or link the package, then reference it by name:
+Link the package, then reference it by name:
+
+```bash
+# in this repository
+bun link
+
+# in the project that runs OpenCode
+bun link opencode-welcome-back
+```
 
 ```jsonc
 {
@@ -71,11 +132,12 @@ Publish or link the package, then reference it by name:
 
 ## Usage
 
-Automatic: the first prompt you send in a session whose project has been idle longer than
-`inactivityHours` triggers one report. A report is shown at most once per return event.
+**Automatic.** The first prompt you send in a session whose project has been idle longer
+than `inactivityHours` triggers one report. A report is shown at most once per return
+event.
 
-Manual: run the `/welcome-back` command at any time. Add `--detailed` to include the prior
-session ID, its scope, and the evidence behind each TODO:
+**Manual.** Run the `/welcome-back` command at any time. Add `--detailed` to include the
+prior session ID, its scope, and the evidence behind each TODO:
 
 ```
 /welcome-back --detailed
@@ -83,9 +145,9 @@ session ID, its scope, and the evidence behind each TODO:
 
 Both paths put the report in a dialog. The TUI side ships with the plugin (`./tui`
 entrypoint), listens for the queued report, and shows the full text; no model turn runs.
-A TUI that was already attached to the background service before the plugin's `./tui`
-entrypoint existed keeps the old plugin record until that service restarts
-(`opencode service restart`).
+If the background service was already running before the plugin's `./tui` entrypoint
+existed, it keeps the old plugin record until it restarts — see
+[Troubleshooting](#troubleshooting).
 
 ## Configuration
 
@@ -125,6 +187,20 @@ Example:
 Invalid values are ignored in favour of the default; numeric values are rounded and
 clamped rather than rejected, so a typo never disables the plugin silently.
 
+## How it works
+
+1. **Return detection** — the plugin records the last activity timestamp per project. On
+   the first user prompt after a gap longer than `inactivityHours`, it starts one report.
+2. **History selection** — it picks the most recent top-level session with a real user
+   prompt, skipping command-only and subagent sessions.
+3. **Analysis** — it extracts the last request, classifies how the last turn ended, and
+   ranks explicit and inferred TODOs. All text is redacted and truncated.
+4. **Presentation** — the report is queued as a synthetic notice tagged with
+   `metadata.source = "welcome-back"`. The `./tui` entrypoint recognises the tag and opens
+   a dialog; a stored fingerprint prevents the same report from repeating.
+
+No model is called and nothing is executed at any step.
+
 ## Privacy
 
 - Everything runs inside OpenCode. No network requests, no telemetry, no external model
@@ -147,6 +223,7 @@ clamped rather than rejected, so a typo never disables the plugin silently.
 
 ## Limitations
 
+- **Pre-1.0.** Minor releases may change the heuristics, option names, or report format.
 - **Heuristic analysis, not comprehension.** TODO extraction and status classification are
   pattern based. Ambiguous prose may yield no TODOs or a `_(likely)_` false positive.
 - **Session history only.** Work done outside OpenCode (editors, terminals, git) is
@@ -159,12 +236,41 @@ clamped rather than rejected, so a typo never disables the plugin silently.
 - **API surface dependency.** The plugin uses the V2 plugin API. A future major version
   may change it.
 
+## Troubleshooting
+
+**No dialog appears, but the report is queued.** The TUI loads the plugin's `./tui`
+entrypoint only when the background service's plugin record reports `features.tui`. If the
+service predates the entrypoint, restart it:
+
+```bash
+opencode service restart
+```
+
+`opencode reload` does not recompute the record. Bumping the plugin version also
+invalidates it.
+
+**No report on return.** Check that `enabled` and `autoShow` are `true`, that the gap
+exceeds `inactivityHours`, and that the project has at least one prior top-level session
+with a real user prompt.
+
+**The report is missing TODOs or looks wrong.** Extraction is heuristic. Run
+`/welcome-back --detailed` to see the evidence behind each item, or set
+`showInferredTodos: false` to keep only explicit TODOs.
+
+**Verify the plugin is loaded.**
+
+```bash
+opencode api plugin.list -H "x-opencode-directory: $PWD"
+```
+
+A local plugin record should show `"features": {"server": true, "tui": true}`.
+
 ## Development
 
 ```bash
 bun install
 bun run typecheck   # tsc --noEmit
-bun test            # 52 tests across 5 files
+bun test            # 61 tests across 6 files
 bun run build       # tsc -p tsconfig.build.json → dist/
 bun run check       # all three
 ```
@@ -199,11 +305,24 @@ docs/
   api-verification.md      which OpenCode APIs are used and why
 ```
 
-## License
-
-MIT
+`docs/api-verification.md` records the API surface the plugin relies on and why the V2
+API is required.
 
 ## Contributing
 
-Fork from `dev`, open pull requests into `dev`. Security fixes are the one exception: they
-target `main` and are reported privately. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Normal changes start with an issue and land on `dev` through a pull request that
+references it (`Fixes #123`). `main` only advances through promotion pull requests;
+security fixes are the exception and target `main` directly. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+Release notes live in [GitHub Releases](https://github.com/NicKylis/opencode-welcome-back/releases).
+
+## Security
+
+Report vulnerabilities privately through
+[GitHub Security Advisories](https://github.com/NicKylis/opencode-welcome-back/security/advisories/new).
+Do not open a public issue for a security problem.
+
+## License
+
+MIT © 2026 NicKylis. See [LICENSE](LICENSE).
